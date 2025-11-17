@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>My Music Player</title>
+
+<style>
+    body {
+        font-family: Arial;
+        margin: 0;
+        padding: 20px;
+        background: #121212;
+        color: white;
+        text-align: center;
+    }
+
+    h2 { margin-bottom: 20px; }
+
+    .player {
+        background: #1f1f1f;
+        padding: 20px;
+        border-radius: 12px;
+        width: 92%;
+        margin: auto;
+        max-width: 450px;
+    }
+
+    button {
+        padding: 10px 18px;
+        font-size: 16px;
+        margin: 8px;
+        border-radius: 8px;
+        border: none;
+        background: #4caf50;
+        color: white;
+        cursor: pointer;
+    }
+
+    button:active { opacity: 0.6; }
+
+    input {
+        margin-top: 10px;
+        margin-bottom: 20px;
+    }
+
+    ul {
+        list-style: none;
+        padding: 0;
+        margin-top: 20px;
+        text-align: left;
+        max-height: 250px;
+        overflow-y: auto;
+    }
+
+    li {
+        background: #1c1c1c;
+        padding: 10px;
+        margin-bottom: 8px;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+
+    li:hover {
+        background: #333;
+    }
+
+</style>
+</head>
+<body>
+
+<h2>My Music Player</h2>
+
+<div class="player">
+    <audio id="audio"></audio>
+    <h3 id="currentSong">No song playing</h3>
+
+    <button onclick="chooseFolder()">📁 Choose Music Folder</button>
+
+    <br><br>
+    <input type="file" id="upload" accept="audio/*" multiple>
+
+    <br>
+    <button onclick="prevSong()">⏮ Prev</button>
+    <button onclick="playPause()">⏯ Play/Pause</button>
+    <button onclick="nextSong()">⏭ Next</button>
+
+    <ul id="playlist"></ul>
+</div>
+
+<script>
+let audio = document.getElementById("audio");
+let playlistEl = document.getElementById("playlist");
+let currentSongEl = document.getElementById("currentSong");
+
+let folderHandle = null;
+let songs = [];
+let currentIndex = 0;
+
+// ------------------------------
+// CHOOSE FOLDER
+// ------------------------------
+async function chooseFolder() {
+    folderHandle = await window.showDirectoryPicker();
+    songs = [];
+    playlistEl.innerHTML = "";
+    await loadSongsFromFolder();
+}
+
+// ------------------------------
+// LOAD SONGS FROM SELECTED FOLDER
+// ------------------------------
+async function loadSongsFromFolder() {
+    for await (const entry of folderHandle.values()) {
+        if (entry.kind === "file" && entry.name.endsWith(".mp3")) {
+            let file = await entry.getFile();
+            let url = URL.createObjectURL(file);
+            addSongToList(entry.name, url, file);
+        }
+    }
+}
+
+// Add songs to UI and array
+function addSongToList(name, url, fileObj) {
+    songs.push({ name, url, fileObj });
+
+    let li = document.createElement("li");
+    li.textContent = name;
+    li.onclick = () => playSong(songs.length - 1);
+    playlistEl.appendChild(li);
+}
+
+// ------------------------------
+// UPLOAD & SAVE TO FOLDER
+// ------------------------------
+document.getElementById("upload").addEventListener("change", async function(e) {
+    if (!folderHandle) {
+        alert("First choose a folder!");
+        return;
+    }
+
+    for (let file of e.target.files) {
+        // Save file inside selected folder
+        let newFileHandle = await folderHandle.getFileHandle(file.name, { create: true });
+        let writable = await newFileHandle.createWritable();
+        await writable.write(await file.arrayBuffer());
+        await writable.close();
+
+        // Add to playlist
+        let url = URL.createObjectURL(file);
+        addSongToList(file.name, url, file);
+    }
+});
+
+// ------------------------------
+// MUSIC CONTROLS
+// ------------------------------
+function playSong(index) {
+    currentIndex = index;
+    audio.src = songs[index].url;
+    audio.play();
+    currentSongEl.textContent = songs[index].name;
+}
+
+function playPause() {
+    if (!audio.src) return;
+    if (audio.paused) audio.play();
+    else audio.pause();
+}
+
+function nextSong() {
+    if (songs.length === 0) return;
+    currentIndex = (currentIndex + 1) % songs.length;
+    playSong(currentIndex);
+}
+
+function prevSong() {
+    if (songs.length === 0) return;
+    currentIndex = (currentIndex - 1 + songs.length) % songs.length;
+    playSong(currentIndex);
+}
+</script>
+
+</body>
+</html>
